@@ -1,0 +1,78 @@
+# Publishes to PyPI and creates a GitHub release when a version tag is pushed:
+#   uv version 0.4.0        (changes pyproject.toml and uv.lock; commit them)
+#   git tag v0.4.0 && git push origin main v0.4.0
+#
+# PyPI trusts this workflow, so there is no password or token (https://docs.pypi.org/trusted-publishers/).
+# The publisher registered there must match the name of this file and the `pypi` environment below.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Check that the tag is the version in pyproject.toml
+        run: |
+          version="$(uv version --short)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but the version in pyproject.toml is $version"
+            exit 1
+          fi
+
+      - run: uv build
+
+      - name: Check that the package works when installed
+        run: uvx --from dist/*.whl selenium-local-api --version
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    name: Publish to PyPI
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/selenium-local-api/
+    permissions:
+      id-token: write  # proves to PyPI that this is the trusted workflow
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github:
+    name: GitHub release
+    needs: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/*
+          --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

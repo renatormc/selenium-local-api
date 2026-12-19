@@ -1,0 +1,4 @@
+# generated
+uv.lock                                             linguist-generated
+# third-party, kept as published
+src/selenium_local_api/resources/swagger-ui/**      -text linguist-vendored

@@ -1,0 +1,877 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Selenium Local API",
+    "description": "Controls a local Google Chrome through WebDriver, with commands equivalent to Selenium's.\n\nEvery response is `{\"ok\": true, \"value\": ...}` or `{\"ok\": false, \"error\": {\"type\", \"message\"}}`.\n\nThere is a single browser. Typical flow: the user clicks **Open browser** in the window (or your app calls `POST /browser`) → `get` → `wait`/`find_element` → commands on `/element/{element_id}/...`.\n\nIf a token is set in the app's preferences, click **Authorize** and enter the token.\n\nTexts in a JSON body may use the logins saved in the app (*File > Passwords*): `${var:name.user}` and `${var:name.password}` are replaced by the saved values."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Service",
+      "description": "API status"
+    },
+    {
+      "name": "Browser",
+      "description": "Open and close the controlled Chrome. There is only one browser at a time; usually it is opened with the button in the window. It keeps its profile (logins, cookies) and reopens the tabs from last time."
+    },
+    {
+      "name": "Generic commands",
+      "description": "Send any command as JSON, one at a time or as a batch."
+    },
+    {
+      "name": "Navigation"
+    },
+    {
+      "name": "Finding elements",
+      "description": "Elements found are identified by an `element_id`, used in the `/element/{element_id}/...` routes."
+    },
+    {
+      "name": "Elements"
+    },
+    {
+      "name": "JavaScript"
+    },
+    {
+      "name": "Windows and tabs"
+    },
+    {
+      "name": "Frames"
+    },
+    {
+      "name": "Alerts"
+    },
+    {
+      "name": "Cookies"
+    },
+    {
+      "name": "Misc"
+    }
+  ],
+  "paths": {
+    "/status": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "summary": "API status",
+        "operationId": "status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "value"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "value": {
+                      "type": "object",
+                      "properties": {
+                        "ready": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "browser_open": {
+                          "type": "boolean",
+                          "description": "Whether Chrome is open"
+                        },
+                        "browser_opening": {
+                          "type": "boolean",
+                          "description": "Whether Chrome is being opened right now"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotOpen"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/browser": {
+      "get": {
+        "tags": [
+          "Browser"
+        ],
+        "summary": "Browser status",
+        "operationId": "browser_info",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "value"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "value": {
+                      "type": "object",
+                      "properties": {
+                        "open": {
+                          "type": "boolean"
+                        },
+                        "opening": {
+                          "type": "boolean"
+                        },
+                        "browser": {
+                          "oneOf": [
+                            {
+                              "$ref": "#/components/schemas/BrowserInfo"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotOpen"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Browser"
+        ],
+        "summary": "Open Chrome — webdriver.Chrome(options)",
+        "operationId": "open_browser",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "value"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "value": {
+                      "$ref": "#/components/schemas/BrowserInfo"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotOpen"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "description": "Usually the browser is opened with the button in the window. By default it uses the saved profile and restores the previous tabs. The browser mode chosen in the app's preferences decides how Chrome is started: in `port` mode it is an independent process with a remote-debugging port, which chromedriver attaches to, and it keeps running after this app exits; in `bot` mode chromedriver starts it and it is closed with this app. If the app is already connected, nothing changes and its info is returned; in `port` mode, if Chrome is running but not connected (e.g. after restarting this app), the app reconnects to it and the launch options are ignored.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenBrowserRequest"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Browser"
+        ],
+        "summary": "Close Chrome — driver.quit()",
+        "operationId": "close_browser",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "value"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "value": {
+                      "type": "object",
+                      "properties": {
+                        "closed": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotOpen"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "description": "Closes Chrome itself (gracefully; in `port` mode, even if it was not connected). `closed` is false if no Chrome was running. The open tabs are restored next time."
+      }
+    },
+    "/command": {
+      "post": {
+        "tags": [
+          "Generic commands"
+        ],
+        "summary": "Run any command",
+        "operationId": "command",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "value"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "value": {
+                      "description": "Any JSON value. Elements come as {\"element_id\": \"...\"}."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotOpen"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "description": "The body is an object with `cmd` (the command name) and its parameters. E.g. `{\"cmd\": \"find_element\", \"by\": \"css\", \"value\": \"h1\"}`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/batch": {
+      "post": {
+        "tags": [
+          "Generic commands"
+        ],
+        "summary": "Run several commands in sequence",
+        "operationId": "batch",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "value"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "value": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BatchResult"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotOpen"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "description": "The browser is reserved for the whole batch (other calls wait). The overall `ok` is false if any command fails. Stops at the first error unless `continue_on_error` is true.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/screenshot.png": {
+      "get": {
+        "tags": [
+          "Misc"
+        ],
+        "summary": "Page screenshot as a PNG image",
+        "operationId": "screenshot_png",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/NotOpen"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Locator": {
+        "type": "string",
+        "description": "Locator strategy (same names as `selenium.webdriver.common.by.By`). The Selenium spellings are accepted too: \"css selector\", \"tag name\", \"class name\", \"link text\", \"partial link text\" and the upper-case forms (CSS_SELECTOR, XPATH...).",
+        "enum": [
+          "css",
+          "xpath",
+          "id",
+          "name",
+          "tag_name",
+          "class_name",
+          "link_text",
+          "partial_link_text"
+        ]
+      },
+      "WaitCondition": {
+        "type": "string",
+        "description": "Expected condition (equivalent to `expected_conditions`): present = in the DOM; visible = displayed; clickable = displayed and enabled; invisible = hidden or missing; not_present = not in the DOM.",
+        "enum": [
+          "present",
+          "visible",
+          "clickable",
+          "invisible",
+          "not_present"
+        ]
+      },
+      "CookieDoc": {
+        "type": "object",
+        "description": "Cookie (W3C format).",
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "secure": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "httpOnly": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "expiry": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Seconds since 1970-01-01 (epoch)."
+          },
+          "sameSite": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "\"Strict\", \"Lax\" or \"None\"."
+          }
+        }
+      },
+      "OpenBrowserRequest": {
+        "type": "object",
+        "description": "Options for opening Chrome. Every field is optional.\n\nBy default Chrome behaves like a regular browser: it uses a persistent profile (logins, cookies, history and extensions are kept between runs) and reopens the tabs from the last session.\n\nWhether it outlives this program depends on the browser mode chosen in the app's preferences. In `port` mode Chrome keeps running after the program is closed, and if it is already running on the debugging port, the app just reconnects to it and the launch options below are ignored. In `bot` mode Chrome is closed together with the program.",
+        "properties": {
+          "headless": {
+            "type": "boolean",
+            "default": false
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Extra Chrome command-line arguments (e.g. \"--window-size=1280,800\").",
+            "default": []
+          },
+          "binary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Path to the Chrome executable (default: searched in PATH and the usual install locations).",
+            "default": null
+          },
+          "profile_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Chrome profile folder. Default: the application's persistent profile (`~/.local/share/selenium-local-api/chrome-profile` on Linux).",
+            "default": null
+          },
+          "temporary_profile": {
+            "type": "boolean",
+            "description": "Use a throw-away profile instead (a new empty folder in the temp directory).",
+            "default": false
+          },
+          "restore_session": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Reopen the tabs from the previous run, like \"Continue where you left off\". Default: true.",
+            "default": true
+          },
+          "prefs": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Chrome preferences written into the profile before launch (e.g. `{\"download.default_directory\": \"/tmp\"}`)."
+          },
+          "capabilities": {
+            "type": "object",
+            "description": "Extra W3C capabilities, deep-merged over the generated ones."
+          },
+          "remote_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "URL of an already running chromedriver / Selenium Grid. If omitted, chromedriver is managed automatically.",
+            "default": null
+          },
+          "accept_insecure_certs": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "default": null
+          },
+          "page_load_timeout_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "default": null,
+            "minimum": 0
+          },
+          "implicit_wait_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "default": null,
+            "minimum": 0
+          },
+          "script_timeout_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "default": null,
+            "minimum": 0
+          },
+          "start_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "URL to open right after connecting (replaces the current tab).",
+            "default": null
+          }
+        }
+      },
+      "BrowserMode": {
+        "type": "string",
+        "description": "How Chrome is started.",
+        "enum": [
+          "port",
+          "bot"
+        ]
+      },
+      "BrowserInfo": {
+        "type": "object",
+        "description": "Information about the open browser.",
+        "required": [
+          "session_id",
+          "mode",
+          "headless",
+          "debug_port",
+          "reconnected",
+          "restore_session",
+          "opened_at",
+          "capabilities"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "WebDriver session id (informational)."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/BrowserMode",
+            "description": "How Chrome was started (chosen in the app's preferences)."
+          },
+          "headless": {
+            "type": "boolean"
+          },
+          "profile_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Chrome profile folder in use."
+          },
+          "debug_port": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Chrome remote-debugging port.",
+            "minimum": 0
+          },
+          "reconnected": {
+            "type": "boolean",
+            "description": "True if Chrome was already running and the app just reconnected to it."
+          },
+          "restore_session": {
+            "type": "boolean",
+            "description": "Whether Chrome was started restoring the tabs from the previous run."
+          },
+          "remote_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opened_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the app connected to the browser (seconds since 1970-01-01).",
+            "minimum": 0
+          },
+          "capabilities": {
+            "type": "object",
+            "description": "Capabilities returned by chromedriver."
+          }
+        }
+      },
+      "BatchRequest": {
+        "type": "object",
+        "description": "Commands run in sequence, with the browser reserved for the whole batch.",
+        "required": [
+          "commands"
+        ],
+        "properties": {
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Command"
+            },
+            "description": "Commands in the `/command` format (`{\"cmd\": \"...\", ...}`)."
+          },
+          "continue_on_error": {
+            "type": "boolean",
+            "description": "Keep going even if a command fails. Default: stop at the first error."
+          }
+        }
+      },
+      "ElementRef": {
+        "type": "object",
+        "description": "Reference to an element of the page. Use the element_id in the /element/{element_id}/... routes or in execute_script args.",
+        "required": [
+          "element_id"
+        ],
+        "properties": {
+          "element_id": {
+            "type": "string",
+            "example": "f.8A1C...e.5"
+          }
+        }
+      },
+      "Rect": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "required": [
+          "ok",
+          "error"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": false
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "description": "Error type: browser_not_open, no_such_element, timeout, invalid_argument, javascript_error, element_not_interactable...",
+                "example": "no_such_element"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "BatchResult": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "value": {
+            "description": "Command result (when ok)"
+          },
+          "error": {
+            "description": "Command error (when not ok)",
+            "$ref": "#/components/schemas/ApiError/properties/error"
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid parameters (unknown command, missing field, invalid selector...)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid token (when a token is set in the preferences)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Element, window, frame, alert or cookie not found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "NotOpen": {
+        "description": "browser_not_open: no browser is open (also 409 for element not interactable or click intercepted)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Error": {
+        "description": "Other errors: 408 timeout, 422 JavaScript error, 500 WebDriver error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The token set in the app's preferences (optional)"
+      }
+    }
+  },
+  "security": [
+    {},
+    {
+      "bearerAuth": []
+    }
+  ]
+}
